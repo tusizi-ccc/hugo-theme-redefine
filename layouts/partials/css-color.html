@@ -2,7 +2,12 @@
   Converts a hex color to rgb()/rgba() with optional lighten and alpha.
   Input: dict { color "#rrggbb", alpha 0..1 (optional), lighten 0..1 (optional) }
   Returns e.g. "rgba(163,31,52,0.21)"
-*/}}
+
+  FIX (upstream bug): the original formatted values with %d / %s, but Hugo's
+  math functions yield float64 in Hugo >= 0.150, producing broken CSS such as
+  "rgb(%!d(float64=255),...)". Values are now coerced to int before %d, and
+  alpha is formatted with %.3f.
+*/ -}}
 {{- $color := string (.color | default "#000000") -}}
 {{- $alpha := .alpha -}}
 {{- $lighten := .lighten -}}
@@ -12,17 +17,21 @@
 {{- end -}}
 {{- $hexmap := dict -}}
 {{- range $i := seq 0 255 -}}{{ $hexmap = merge $hexmap (dict (printf "%02x" $i) $i) }}{{- end -}}
-{{- $r := index $hexmap (substr $c 0 2) -}}
-{{- $g := index $hexmap (substr $c 2 2) -}}
-{{- $b := index $hexmap (substr $c 4 2) -}}
+{{- $r := float (index $hexmap (substr $c 0 2)) -}}
+{{- $g := float (index $hexmap (substr $c 2 2)) -}}
+{{- $b := float (index $hexmap (substr $c 4 2)) -}}
 {{- if $lighten -}}
   {{- $l := float $lighten -}}
-  {{- $r = math.Round (add (float $r) (mul (sub 255.0 (float $r)) $l)) -}}
-  {{- $g = math.Round (add (float $g) (mul (sub 255.0 (float $g)) $l)) -}}
-  {{- $b = math.Round (add (float $b) (mul (sub 255.0 (float $b)) $l)) -}}
+  {{- $r = math.Round (add $r (mul (sub 255.0 $r) $l)) -}}
+  {{- $g = math.Round (add $g (mul (sub 255.0 $g) $l)) -}}
+  {{- $b = math.Round (add $b (mul (sub 255.0 $b) $l)) -}}
 {{- end -}}
+{{- $ri := int $r -}}
+{{- $gi := int $g -}}
+{{- $bi := int $b -}}
 {{- if $alpha -}}
-  {{- return (printf "rgba(%d,%d,%d,%s)" $r $g $b (div (float $alpha) 255.0)) -}}
+  {{- $a := div (float (int $alpha)) 255.0 -}}
+  {{- return (printf "rgba(%d,%d,%d,%.3f)" $ri $gi $bi $a) -}}
 {{- else -}}
-  {{- return (printf "rgb(%d,%d,%d)" $r $g $b) -}}
+  {{- return (printf "rgb(%d,%d,%d)" $ri $gi $bi) -}}
 {{- end -}}
