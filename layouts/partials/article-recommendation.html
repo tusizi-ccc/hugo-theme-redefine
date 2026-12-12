@@ -1,4 +1,11 @@
-{{- /* Related-articles recommendation — port of articleRecommendationGenerator (Hugo built-in Related) */ -}}
+{{- /*
+  Related-articles recommendation — port of articleRecommendationGenerator
+  (Hugo built-in Related).
+
+  FIX (upstream bug): the original used `.Related` as a page method. Hugo
+  >= 0.150 moved Related onto the page collection, so it is now called as
+  `site.RegularPages.Related <page>`. The old form aborts the whole build.
+*/ -}}
 {{- $theme := site.Params -}}
 {{- $cfg := $theme.articles.recommendation -}}
 {{- if not $cfg.enable }}{{ return "" }}{{ end -}}
@@ -6,7 +13,7 @@
 {{- range $dir := ($cfg.skip_dirs | default slice) -}}
   {{- if strings.HasPrefix $p.RelPermalink (string $dir) }}{{ return "" }}{{ end -}}
 {{- end -}}
-{{- $related := .Related -}}
+{{- $related := site.RegularPages.Related $p -}}
 {{- $limit := int ($cfg.limit | default 3) -}}
 {{- $mobileLimit := int ($cfg.mobile_limit | default 2) -}}
 {{- if le (len $related) 0 }}{{ return "" }}{{ end -}}
