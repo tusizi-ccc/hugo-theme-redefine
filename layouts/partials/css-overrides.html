@@ -2,6 +2,11 @@
   Runtime CSS overrides for config-driven values — the Hexo theme baked these
   into Stylus at compile time; here they are generated from Hugo params.
   Loaded AFTER css/style.css.
+
+  FIX (upstream bug): `--selection-color` and the navbar gradient are emitted
+  inside a <style> block, so Go html/template contextually escapes the rgb()
+  string and it rendered as the literal placeholder `ZgotmplZ` (Hugo rejects
+  "rgb(...)" as a URL scheme). The emitted values are now cast to safeCSS.
 */ -}}
 {{- $theme := site.Params -}}
 {{- $primary := $theme.colors.primary | default "#0066CC" -}}
@@ -19,20 +24,25 @@
 {{- $chnFont := "PingFang SC" -}}
 {{- if and $theme.global.fonts.chinese.enable $theme.global.fonts.chinese.family }}{{ $chnFont = $theme.global.fonts.chinese.family }}{{ end -}}
 {{- $customFonts := or (and $theme.global.fonts.english.enable $theme.global.fonts.english.family) (and $theme.global.fonts.chinese.enable $theme.global.fonts.chinese.family) -}}
+
+{{- $selection := partial "css-color.html" (dict "color" $primary "lighten" 0.1) -}}
+{{- $navRightVal := $navRight -}}
+{{- if not $navRightVal }}{{ $navRightVal = $navLeft }}{{ end -}}
+{{- $bannerLight := $theme.home_banner.text_color.light | default "#fff" -}}
+{{- $bannerDark := $theme.home_banner.text_color.dark | default "#d1d1b6" -}}
+
 <style id="redefine-config-overrides">
 :root, .light, .dark {
   --primary-color: {{ $primary }};
-  --selection-color: {{ partial "css-color.html" (dict "color" $primary "lighten" 0.1) }};
-  --home-banner-text-color: {{ $theme.home_banner.text_color.light | default "#fff" }};
+  --selection-color: {{ $selection | safeCSS }};
+  --home-banner-text-color: {{ $bannerLight }};
 }
 .dark {
-  --home-banner-text-color: {{ $theme.home_banner.text_color.dark | default "#d1d1b6" }};
+  --home-banner-text-color: {{ $bannerDark }};
 }
-{{- $navRightVal := $navRight -}}
-{{- if not $navRightVal }}{{ $navRightVal = $navLeft }}{{ end -}}
 {{- if $navLeft }}
 .navbar-container {
-  background: linear-gradient(120deg, {{ partial "css-color.html" (dict "color" $navLeft "alpha" $navAlpha) }} 0%, {{ partial "css-color.html" (dict "color" $navRightVal "alpha" $navAlpha) }} 100%);
+  background: linear-gradient(120deg, {{ partial "css-color.html" (dict "color" $navLeft "alpha" $navAlpha) | safeCSS }} 0%, {{ partial "css-color.html" (dict "color" $navRightVal "alpha" $navAlpha) | safeCSS }} 100%);
 }
 {{- end }}
 .page-container .main-content-container .main-content-body .main-content {
@@ -77,13 +87,11 @@ html, body {
   font-family: '{{ $engFont }}', '{{ $chnFont }}', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Heiti SC', 'WenQuanYi Micro Hei', sans-serif;
 }
 {{- end }}
-{{- /* code block custom font (compiled into CSS by Hexo; overridden here) */ -}}
 {{- if and $theme.articles.code_block.font.enable $theme.articles.code_block.font.family }}
 pre, code {
   font-family: '{{ $theme.articles.code_block.font.family }}', 'Geist Mono', Courier, monospace !important;
 }
 {{- end }}
-{{- /* code block style = simple (compiled-in mac style is neutralized) */ -}}
 {{- if eq ($theme.articles.code_block.style | default "mac") "simple" }}
 .code-container {
   background: none;
@@ -95,20 +103,17 @@ pre, code {
   display: none;
 }
 {{- end }}
-{{- /* image alignment (center is the compiled default; override other values) */ -}}
 {{- if and $font.image_alignment (ne $font.image_alignment "center") }}
 .markdown-body img:not(.not-markdown) {
   margin: 1rem 0 1rem;
 }
 {{- end }}
-{{- /* home banner text style */ -}}
 .home-banner-container .content .description {
   font-size: {{ $theme.home_banner.text_style.title_size | default "2.8rem" }};
 }
 .home-banner-container .content .description p {
   font-size: {{ $theme.home_banner.text_style.subtitle_size | default "1.4rem" }};
 }
-{{- /* hover effects (shadow=true/scale=false are the compiled defaults) */ -}}
 {{- if eq ($theme.global.hover.shadow | default true) false }}
 .redefine-box-shadow:hover {
   box-shadow: var(--redefine-box-shadow);
